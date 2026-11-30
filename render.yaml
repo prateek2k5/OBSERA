@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: obsera
+    runtime: docker
+    plan: starter
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11"
+      - key: TF_CPP_MIN_LOG_LEVEL
+        value: "2"

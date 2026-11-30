@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0a1020">
+  <title>OBSERA — Driver Safety Monitor</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <a class="brand" href="/"><span class="brand-mark">O</span><span>OBSERA<small>DRIVER SAFETY SYSTEM</small></span></a>
+      <div class="top-right"><span class="live-dot" id="connectionDot"></span><span id="connectionText">SYSTEM OFFLINE</span><span class="version">V2.0</span></div>
+    </header>
+
+    <main>
+      <section class="intro">
+        <div><p class="eyebrow">REAL-TIME DRIVER MONITORING</p><h1>Stay alert.<br><em>Arrive safe.</em></h1><p class="sub">AI-powered drowsiness detection using facial landmarks and your trained eye model.</p></div>
+        <div class="privacy"><span>◈</span><div><b>Privacy-first processing</b><small>Camera frames are processed live and are not stored.</small></div></div>
+      </section>
+
+      <section class="dashboard">
+        <div class="camera-panel panel">
+          <div class="panel-head"><div><span class="eyebrow">LIVE CAMERA</span><h2>Driver view</h2></div><span class="pill" id="cameraState">CAMERA OFF</span></div>
+          <div class="video-wrap">
+            <video id="video" autoplay muted playsinline></video>
+            <canvas id="capture" hidden></canvas>
+            <div class="camera-placeholder" id="placeholder"><div class="camera-icon">◉</div><b>Camera feed is paused</b><span>Allow camera access to begin monitoring</span></div>
+            <div class="video-overlay"><span>● LIVE</span><span id="resolution">-- × --</span></div>
+            <div class="alert-overlay" id="alertOverlay"><div class="alert-symbol">!</div><b>DROWSINESS DETECTED</b><span>Take a break immediately</span></div>
+          </div>
+          <div class="camera-controls"><button class="primary" id="startBtn">▶ &nbsp; Start monitoring</button><button class="secondary" id="stopBtn" disabled>■ &nbsp; Stop</button><span class="hint" id="hint">Camera permission is required</span></div>
+        </div>
+
+        <aside class="metrics-column">
+          <div class="status-card panel">
+            <div class="panel-head"><div><span class="eyebrow">CURRENT STATE</span><h2>Driver status</h2></div><span class="status-indicator" id="statusIndicator"></span></div>
+            <div class="status-value" id="statusValue">STANDBY</div><p id="statusDescription">Start monitoring to analyse alertness.</p>
+            <div class="score-row"><span>Drowsiness score</span><b id="scoreValue">0<span>/100</span></b></div>
+            <div class="meter"><div id="scoreBar"></div></div>
+            <div class="meter-labels"><span>ALERT</span><span>HIGH RISK</span></div>
+          </div>
+          <div class="metrics-card panel">
+            <div class="panel-head"><div><span class="eyebrow">FACIAL ANALYSIS</span><h2>Live metrics</h2></div><span class="mini-live">● LIVE</span></div>
+            <div class="metric-grid">
+              <div class="metric"><span>Eye aspect ratio</span><b id="ear">—</b><small>EAR</small></div>
+              <div class="metric"><span>Mouth aspect ratio</span><b id="mar">—</b><small>MAR</small></div>
+              <div class="metric"><span>Eye CNN probability</span><b id="eyeProb">—</b><small>MODEL</small></div>
+              <div class="metric"><span>Yawn probability</span><b id="yawnProb">—</b><small>MODEL / MAR</small></div>
+              <div class="metric"><span>Gaze direction</span><b id="gaze">—</b><small>TRACKING</small></div>
+              <div class="metric"><span>Face detection</span><b id="face">—</b><small>MEDIAPIPE</small></div>
+            </div>
+          </div>
+        </aside>
+      </section>
+
+      <section class="bottom-grid">
+        <div class="panel info-panel"><span class="eyebrow">HOW IT WORKS</span><h3>Continuous awareness, without the lag.</h3><p>Camera frames are sent over a low-latency WebSocket. The server keeps only the newest waiting frame, so slow inference does not create a growing video buffer.</p></div>
+        <div class="panel info-panel"><span class="eyebrow">ALERT SYSTEM</span><h3>Sound + visual warning</h3><p>When a risk threshold is reached, OBSERA plays a repeating browser alarm and displays a high-visibility warning. Keep this tab open and audio enabled.</p></div>
+      </section>
+      <footer><span>OBSERA © 2026</span><span>For assistance only — never rely on this system as the sole safety measure.</span></footer>
+    </main>
+  </div>
+  <script src="/static/app.js"></script>
+</body>
+</html>
