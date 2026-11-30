@@ -11,6 +11,9 @@ let stream = null, socket = null, sendTimer = null, audioContext = null;
 let alarmTimer = null, lastAlertAt = 0, monitoring = false;
 let calibrationPanel = null;
 let lastCalibrationReason = "";
+let cameraSelect = null;
+let selectedCameraId = "";
+let cameraRefreshButton = null;
 
 function ensureCalibrationPanel() {
   if (calibrationPanel) return calibrationPanel;
@@ -25,8 +28,9 @@ function showCalibration(data) {
   const panel = ensureCalibrationPanel();
   const status = data.status;
   if (status === "CALIBRATING") {
-    const remaining = data.calibration_remaining == null ? 5 : Number(data.calibration_remaining);
-    const done = Math.max(0, Math.min(100, ((5 - remaining) / 5) * 100));
+    const total = Number(data.calibration_total || 5);
+    const remaining = data.calibration_remaining == null ? total : Number(data.calibration_remaining);
+    const done = Math.max(0, Math.min(100, ((total - remaining) / total) * 100));
     panel.style.display = "block";
     const reasonText = lastCalibrationReason
       ? `<div style="margin:5px 0 8px;color:#f4c66a">${lastCalibrationReason}</div>`
@@ -49,6 +53,71 @@ function showCalibration(data) {
   } else if (status === "NO FACE") {
     panel.style.display = "block";
     panel.textContent = "Face not detected. Center your face in the camera to begin or continue calibration.";
+  }
+}
+
+function ensureCameraControls() {
+  if (cameraSelect) return;
+  const controls = document.createElement("div");
+  controls.id = "cameraControls";
+  controls.style.cssText = "display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 12px;padding:10px 12px;border:1px solid rgba(128,128,128,.25);border-radius:10px;background:rgba(128,128,128,.06);";
+
+  const label = document.createElement("label");
+  label.htmlFor = "cameraSelect";
+  label.textContent = "Camera source";
+  label.style.cssText = "font-size:13px;font-weight:700;";
+
+  cameraSelect = document.createElement("select");
+  cameraSelect.id = "cameraSelect";
+  cameraSelect.setAttribute("aria-label", "Select camera source");
+  cameraSelect.style.cssText = "flex:1;min-width:180px;max-width:100%;padding:9px 10px;border-radius:8px;border:1px solid rgba(128,128,128,.35);background:var(--panel, #17211f);color:inherit;font:inherit;";
+  cameraSelect.addEventListener("change", async () => {
+    selectedCameraId = cameraSelect.value;
+    if (stream) {
+      setText("hint", "Switching camera and restarting personal calibration…");
+      stop();
+      await start();
+    }
+  });
+
+  cameraRefreshButton = document.createElement("button");
+  cameraRefreshButton.type = "button";
+  cameraRefreshButton.textContent = "Refresh";
+  cameraRefreshButton.style.cssText = "padding:9px 12px;border:1px solid rgba(128,128,128,.35);border-radius:8px;background:transparent;color:inherit;font:inherit;cursor:pointer;";
+  cameraRefreshButton.addEventListener("click", enumerateCameras);
+
+  controls.append(label, cameraSelect, cameraRefreshButton);
+  if (video.parentElement) video.parentElement.insertBefore(controls, video);
+  enumerateCameras();
+}
+
+async function enumerateCameras() {
+  if (!navigator.mediaDevices?.enumerateDevices) return;
+  try {
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    const cameras = devices.filter(device => device.kind === "videoinput");
+    if (!cameraSelect) return;
+    const currentId = selectedCameraId || stream?.getVideoTracks?.()[0]?.getSettings?.().deviceId || "";
+    cameraSelect.replaceChildren();
+    if (!cameras.length) {
+      const option = document.createElement("option");
+      option.value = "";
+      option.textContent = "No cameras detected";
+      cameraSelect.append(option);
+      selectedCameraId = "";
+      return;
+    }
+    cameras.forEach((camera, index) => {
+      const option = document.createElement("option");
+      option.value = camera.deviceId;
+      option.textContent = camera.label || `Camera ${index + 1} (grant permission to identify)`;
+      cameraSelect.append(option);
+    });
+    const available = cameras.some(camera => camera.deviceId === currentId);
+    selectedCameraId = available ? currentId : cameras[0].deviceId;
+    cameraSelect.value = selectedCameraId;
+  } catch (error) {
+    console.warn("Could not enumerate cameras:", error);
   }
 }
 
@@ -134,14 +203,18 @@ async function start() {
   setText("hint", "Requesting camera permission…");
   try {
     initAudio(); // User gesture unlocks browser audio playback.
-    stream = await navigator.mediaDevices.getUserMedia({
-      audio: false,
-      video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 12, max: 15 } }
-    });
+    const videoConstraints = {
+      width: { ideal: 640 }, height: { ideal: 480 },
+      frameRate: { ideal: 12, max: 15 }
+    };
+    if (selectedCameraId) videoConstraints.deviceId = { exact: selectedCameraId };
+    else videoConstraints.facingMode = "user";
+    stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: videoConstraints });
     video.srcObject = stream;
     await video.play();
     placeholder.style.display = "none";
     setText("resolution", `${video.videoWidth} × ${video.videoHeight}`);
+    await enumerateCameras();
     const protocol = location.protocol === "https:" ? "wss:" : "ws:";
     socket = new WebSocket(`${protocol}//${location.host}/ws/monitor`);
     socket.binaryType = "arraybuffer";
@@ -185,6 +258,10 @@ function stop() {
   if (calibrationPanel) calibrationPanel.style.display = "none";
   lastCalibrationReason = "";
 }
+ensureCameraControls();
 startBtn.addEventListener("click", start);
 stopBtn.addEventListener("click", stop);
+if (navigator.mediaDevices?.addEventListener) {
+  navigator.mediaDevices.addEventListener("devicechange", enumerateCameras);
+}
 window.addEventListener("beforeunload", stop);
